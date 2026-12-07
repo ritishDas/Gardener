@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+
+    "checkJs": true,
+
+    "baseUrl": ".",
+    "paths": {
+      "/static/*": ["src/frontend/static/*"],
+      "/routes/*": ["src/frontend/routes/*"]
+    },
+
+    "sourceMap": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/frontend/static/**/*.js", "src/frontend/routes/**/*.js"]
+}
