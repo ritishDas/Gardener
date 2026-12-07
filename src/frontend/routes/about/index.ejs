@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/webp" href="/static/cache/favicon_50x50.webp" />
+  <link href="/static/style.css" rel="stylesheet" />
+  <link href="/static/style2.css" rel="stylesheet" />
+  <title>Gardener: The Mini Web Framework</title>
+</head>
+
+<body class="bg-slate-50 text-slate-900 font-sans">
+  <div class='hidden' id='fileName'><%= routeSlug %></div>
+  <div class='hidden' id='routePath'><%= routePath %></div>
+  <div class='hidden' id='node_env'><%= process.env.NODE_ENV %></div>
+
+  <div id='main'>
+    hi
+  </div>
+
+<% if (process.env.NODE_ENV === 'production') { %>
+  <script type='module' src='/static/bundle/<%= routeSlug %>.js'></script>
+<% } else { %>
+  <script type='module' src='/static/global.js'></script>
+  <script type='module' src='/routes/about/index.js'></script>
+<% } %>
+</body>
+
+</html>

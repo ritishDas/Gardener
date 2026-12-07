@@ -1,5 +1,5 @@
 import { mode } from './gardenerConfig.js'
-import { gardener, appendElement, fetchElement } from './gardener.js'
+import { appendElement, fetchElement } from './gardener.js';
 import { addPagebtn } from './components/gardener/pageOverlayBtn.js';
 import { parserWindow as parserWindowComponent } from './components/gardener/parserWindow.js';
 import { startHotReload } from './components/gardener/hotReloadbtn.js';
@@ -7,107 +7,122 @@ import { gardenerError } from './components/gardener/errorBox.js';
 
 const body = fetchElement('body');
 
-
-
-
-
-
-
-
-
-
-
-
 if (mode === 'dev') {
   appendElement(body, addPagebtn);
   startHotReload();
 }
 
-
-
-
-
-
 export function parserWindow(text) {
   if (mode !== 'dev') return;
 
-
   const result = parserWindowComponent(text);
-
-
   appendElement(body, result);
 }
 
+const VOID_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+  'link', 'meta', 'param', 'source', 'track', 'wbr',
+]);
 
+const BOOLEAN_ATTRS = new Set([
+  'disabled', 'checked', 'readonly', 'required', 'hidden',
+  'multiple', 'selected', 'autofocus', 'autoplay', 'controls',
+  'loop', 'muted', 'novalidate', 'open', 'reversed',
+]);
 
+function escapeXmlText(text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeXmlAttr(value) {
+  return escapeXmlText(value).replace(/"/g, '&quot;');
+}
+
+function serializeAttributes(element) {
+  const parts = [];
+  if (element.classList && element.classList.length) {
+    parts.push(`class="${escapeXmlAttr(Array.from(element.classList).join(' '))}"`);
+  }
+  for (const attr of element.attributes) {
+    if (attr.name === 'class') continue;
+    if (attr.value === '' && BOOLEAN_ATTRS.has(attr.name.toLowerCase())) {
+      parts.push(attr.name);
+    } else {
+      parts.push(`${attr.name}="${escapeXmlAttr(attr.value)}"`);
+    }
+  }
+  return parts.length ? ' ' + parts.join(' ') : '';
+}
+
+function serializeElementToXML(element, depth = 0) {
+  const indent = '  '.repeat(depth);
+  const isSVG = element.namespaceURI === 'http://www.w3.org/2000/svg';
+  const tag = isSVG ? element.tagName : element.tagName.toLowerCase();
+  const attrs = serializeAttributes(element);
+
+  const meaningfulChildren = [];
+  for (const child of element.childNodes) {
+    if (child.nodeType === Node.COMMENT_NODE) continue;
+    if (child.nodeType === Node.TEXT_NODE) {
+      const trimmed = child.textContent.trim();
+      if (trimmed) meaningfulChildren.push({ type: 'text', text: trimmed });
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      meaningfulChildren.push({ type: 'element', el: child });
+    }
+  }
+
+  if (meaningfulChildren.length === 0) {
+    if (VOID_TAGS.has(tag.toLowerCase()) || isSVG) {
+      return `${indent}<${tag}${attrs} />`;
+    }
+    return `${indent}<${tag}${attrs}></${tag}>`;
+  }
+
+  if (meaningfulChildren.length === 1 && meaningfulChildren[0].type === 'text') {
+    const text = escapeXmlText(meaningfulChildren[0].text);
+    if (!text.includes('\n')) {
+      return `${indent}<${tag}${attrs}>${text}</${tag}>`;
+    }
+  }
+
+  const innerIndent = '  '.repeat(depth + 1);
+  const childLines = meaningfulChildren.map((child) => {
+    if (child.type === 'text') {
+      return `${innerIndent}${escapeXmlText(child.text)}`;
+    }
+    return serializeElementToXML(child.el, depth + 1);
+  });
+
+  return `${indent}<${tag}${attrs}>\n${childLines.join('\n')}\n${indent}</${tag}>`;
+}
 
 export function parser(element, isParent = true) {
   try {
-
     if (mode !== 'dev') return;
 
     if (typeof element === 'string') {
       element = fetchElement(element);
     }
 
-    const obj = {
-      t: element.tagName.toLowerCase(),
-    };
-
-    // add classes if present
-    if (element.classList.length) {
-      obj.cn = Array.from(element.classList);
+    if (!element) {
+      throw new Error('Target element not found');
     }
 
-    // add attributes if present
-    const attrs = {};
-    for (const attr of element.attributes) {
-      if (attr.name !== 'class') attrs[attr.name] = attr.value;
-    }
-    if (Object.keys(attrs).length) obj.attr = attrs;
-    // add text content (only if no children)
-    if (element.childNodes.length === 1 && element.firstChild.nodeType === Node.TEXT_NODE) {
-      obj.txt = element.textContent.trim();
-
-      if (isParent) {
-
-        parserWindow(JSON.stringify(obj, null, 2))
-      }
-
-      return obj;
-    }
-
-
-    const children = [];
-    for (const child of element.childNodes) {
-      if (child.nodeType === Node.COMMENT_NODE) continue;
-
-      if (child.nodeType === Node.TEXT_NODE && child.textContent.trim() === '') continue;
-
-      if (child.nodeType === Node.TEXT_NODE) {
-        children.push({ t: 'span', txt: child.textContent.trim() });
-        continue;
-      }
-      children.push(parser(child, false));
-    }
-    if (children.length) obj.children = children;
-
+    const xml = serializeElementToXML(element, 0);
 
     if (isParent) {
-
-
-      parserWindow(JSON.stringify(obj, null, 2))
+      parserWindow(xml);
     }
 
-    return obj
-
-
-    //Let Browser do the migration from html to json and then use copy paste
+    return xml;
+    // Let browser migrate live HTML/DOM to Gardener XML for copy-paste
   }
   catch (err) {
     gardenerError(`parserError: ${err}`);
   }
-
 }
 
 export function addEl(parent, event, fun) {

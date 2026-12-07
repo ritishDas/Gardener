@@ -1,0 +1,1 @@
+This is a full stack framework. The frontend uses a json based declarative ui style in gardener.js. Replace json with xml and make it as close to html as possible . Make necessary changes and update the docs

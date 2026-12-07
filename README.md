@@ -6,7 +6,7 @@ Gardener is a lightweight, full-stack web framework built on **Express 5**, **EJ
 
 - **File-Based Routing**: Routes are automatically discovered from `src/frontend/routes/**/index.ejs` with zero manual route wiring.
 - **Route-Colocated Architecture**: Each route gets its own directory containing `index.ejs`, `index.js`, and optional `components/` and `assets/` directories.
-- **Declarative DOM & State Utilities**: Lightweight client-side helper library (`gardener.js`) for building HTML/SVG trees without a virtual DOM, paired with dev utilities (`gardenerDev.js`) including an HTML-to-Gardener JSON parser and a minimal `State` class.
+- **Declarative DOM & State Utilities**: Lightweight client-side helper library (`gardener.js`) for building HTML/SVG trees from HTML-like XML templates without a virtual DOM, paired with dev utilities (`gardenerDev.js`) including an HTML-to-Gardener XML parser and a minimal `State` class.
 - **In-Browser Dev Overlay**: Floating **GR** toolbar in development mode for creating new pages (`POST /addpage`) and saving route layouts as reusable EJS templates (`POST /savetemplate`).
 - **Hot Reload**: Lightweight file watcher (`src/backend/controllers/gardener/hotReload.ts`) and polling client (`hotReloadbtn.js`) that reloads the browser when `src/frontend/` files change.
 - **On-Demand Image Optimization**: Dynamic `/static/cache/:name` endpoint powered by `sharp` that resizes local or allowlisted remote images and caches them as WebP.
@@ -111,7 +111,7 @@ pnpm static
                 ├── errorBox.js       # Modal error alert component
                 ├── hotReloadbtn.js   # Polling client for /__gardener/hot-reload
                 ├── pageOverlayBtn.js # Floating "GR" dev menu (New Page / Save Template)
-                └── parserWindow.js   # Modal displaying parsed Gardener JSON
+                └── parserWindow.js   # Modal displaying parsed Gardener XML
 ```
 
 ## Documentation

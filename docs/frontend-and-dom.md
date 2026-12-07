@@ -17,51 +17,42 @@ import {
 } from "/static/gardener.js";
 ```
 
-### `gardener(Dom)`
+### `gardener(template, ...values)`
 
-Builds and returns an `HTMLElement` or `SVGElement` tree from a declarative configuration object. If an existing DOM element (`Dom.nodeType === 1`) is passed, it is returned directly.
+Builds and returns an `HTMLElement`, `SVGElement`, or `DocumentFragment` (when multiple root elements are provided) from an HTML-like XML template literal or string. If an existing DOM node (`nodeType === 1` or `11`) is passed, it is returned directly.
 
-#### Configuration Object Schema
+#### Usage Forms
 
-| Property | Type | Description |
-| :--- | :--- | :--- |
-| `t` | `string` (required) | Tag name (e.g. `'div'`, `'button'`, `'svg'`, `'path'`). |
-| `cn` | `string[]` | Array of CSS class names applied via `element.classList.add(...cn)`. |
-| `txt` | `string` | Sets `element.textContent` via `insertText()`. |
-| `attr` | `Record<string, any>` | Attributes/properties to apply to the element. |
-| `events` | `Record<string, Function>` | Event listeners attached via `element.addEventListener(eventName, handler)`. |
-| `children` | `Array<Object \| Element>` | Child configuration objects or DOM elements, appended recursively. |
+- **Tagged template literal (recommended)**: Supports dynamic text/DOM/array interpolations, dynamic attribute values, and inline function event handlers.
+  ```js
+  const card = gardener`
+    <div class="p-6 bg-white rounded-xl shadow">
+      <h2 class="text-xl font-bold">${title}</h2>
+      <button type="button" data-action="greet" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded" onclick=${() => alert("Clicked!")}>
+        Click me
+      </button>
+    </div>
+  `;
 
-#### SVG Support
+  replaceElement("#main", card);
+  ```
+- **XML/HTML string**: Useful for static markup without dynamic bindings.
+  ```js
+  const badge = gardener('<span class="px-2 py-1 bg-green-100 text-green-800 rounded">Active</span>');
+  ```
+- **DOM Node passthrough**: `gardener(existingElement)` returns `existingElement` unchanged.
 
-Tags in `['svg', 'path', 'circle', 'rect', 'line', 'polygon', 'polyline', 'g', 'defs', 'clipPath', 'use']` are created with `document.createElementNS('http://www.w3.org/2000/svg', Dom.t)`, and their `attr` entries are always applied via `setAttribute()`.
+#### HTML-Like XML Syntax & Features
 
-#### Example
-
-```js
-const card = gardener({
-  t: "div",
-  cn: ["p-6", "bg-white", "rounded-xl", "shadow"],
-  children: [
-    {
-      t: "h2",
-      cn: ["text-xl", "font-bold"],
-      txt: "Hello Gardener",
-    },
-    {
-      t: "button",
-      cn: ["mt-4", "px-4", "py-2", "bg-blue-600", "text-white", "rounded"],
-      attr: { type: "button", "data-action": "greet" },
-      txt: "Click me",
-      events: {
-        click: () => alert("Clicked!"),
-      },
-    },
-  ],
-});
-
-replaceElement("#main", card);
-```
+| Feature | Syntax / Behavior |
+| :--- | :--- |
+| **Tags & Nesting** | Standard HTML and XML tags (`<div>...</div>`), comments (`<!-- ... -->`), and multiple root siblings (returned as a `DocumentFragment`). |
+| **Attributes** | Double-quoted (`class="a b"`), single-quoted (`class='a b'`), unquoted (`type=button`), and valueless boolean attributes (`disabled`, `checked`, `required`). |
+| **Dynamic Attributes** | Interpolate strings, numbers, booleans (`false`/`null`/`undefined` omit the attribute; `true` sets a boolean attribute), class arrays (`class=${["p-4", "bg-white"]}`), or style objects (`style=${{ color: "red" }}`). |
+| **Event Listeners** | Pass functions via `onclick=${fn}`, `onsubmit=${fn}`, `on:event=${fn}`, or `@event=${fn}` (attached with `addEventListener`). |
+| **Dynamic Children** | Interpolate strings/numbers (safely inserted as `Text` nodes, preventing XML/HTML injection), DOM `Node` instances, or nested arrays. `null`, `undefined`, and booleans are skipped. |
+| **Void & Self-Closing Tags** | Both XML self-closing syntax (`<div />`, `<input name="page" />`, `<path d="..." />`) and HTML void tags without a slash (`<input name="page">`, `<br>`, `<img src="...">`) are supported. |
+| **SVG Support** | `<svg>` and its descendants (as well as standalone SVG tags like `path`, `circle`, `rect`, `line`, `polygon`, `polyline`, `ellipse`, `g`, `defs`, `clipPath`, `use`, `linearGradient`, `radialGradient`, `stop`, `mask`, `pattern`, `symbol`, `marker`, `tspan`, `foreignObject`) are created with `document.createElementNS('http://www.w3.org/2000/svg', tagName)`, preserving exact tag and attribute casing (e.g. `viewBox`, `clipPath`). |
 
 ### Other Helpers in `gardener.js`
 
@@ -122,7 +113,7 @@ count.unregisterCb(render);
 
 ### `parser(element, isParent = true)` & `parserWindow(text)`
 
-Available only when `mode === 'dev'`. Converts an existing live DOM element (passed as a selector string or `Element`) into a `gardener()`-compatible JSON object and displays it in a modal (`parserWindow.js`) with **Copy Component** and **Close** buttons. Useful for migrating static HTML snippets into `gardener()` component objects.
+Available only when `mode === 'dev'`. Converts an existing live DOM element (passed as a selector string or `Element`) into a formatted `gardener()`-compatible XML string and displays it in a modal (`parserWindow.js`) with **Copy Component** and **Close** buttons. Useful for migrating static HTML snippets into `gardener` template literals.
 
 ### `addEl(parent, event, fun)`
 
