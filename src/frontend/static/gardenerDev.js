@@ -1,22 +1,25 @@
 import { mode } from './gardenerConfig.js'
 import { appendElement, fetchElement } from './gardener.js';
-import { addPagebtn } from './components/gardener/pageOverlayBtn.js';
-import { parserWindow as parserWindowComponent } from './components/gardener/parserWindow.js';
-import { startHotReload } from './components/gardener/hotReloadbtn.js';
 import { gardenerError } from './components/gardener/errorBox.js';
 
 const body = fetchElement('body');
 
 if (mode === 'dev') {
-  appendElement(body, addPagebtn);
-  startHotReload();
+  import('./components/gardener/pageOverlayBtn.js').then(({ addPagebtn }) => {
+    appendElement(body, addPagebtn);
+  });
+  import('./components/gardener/hotReloadbtn.js').then(({ startHotReload }) => {
+    startHotReload();
+  });
 }
 
 export function parserWindow(text) {
   if (mode !== 'dev') return;
 
-  const result = parserWindowComponent(text);
-  appendElement(body, result);
+  import('./components/gardener/parserWindow.js').then(({ parserWindow: parserWindowComponent }) => {
+    const result = parserWindowComponent(text);
+    appendElement(body, result);
+  });
 }
 
 const VOID_TAGS = new Set([

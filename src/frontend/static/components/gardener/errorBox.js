@@ -1,8 +1,14 @@
 import { gardener, fetchElement, appendElement } from '../../gardener.js'
+import { mode } from '../../gardenerConfig.js'
 
 const body = fetchElement('body');
 
 export function gardenerError(error) {
+  if (mode !== 'dev') {
+    console.error(error);
+    return;
+  }
+
   const targetBody = body || fetchElement('body') || document.body;
   appendElement(targetBody, gardener`
     <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11/12 max-w-md bg-white text-gray-800 shadow-2xl border-l-8 border-red-600 rounded-r-lg z-[100] p-0 overflow-hidden">

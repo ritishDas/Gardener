@@ -64,16 +64,19 @@ Builds and returns an `HTMLElement`, `SVGElement`, or `DocumentFragment` (when m
 
 ### Error Modal (`errorBox.js`)
 
-`gardenerError(error)` (defined in `src/frontend/static/components/gardener/errorBox.js`) displays a centered fixed alert modal with a **Dismiss** button whenever `gardener()`, `appendElement()`, `createElement()`, `replaceElement()`, or `gardenerDev.js` helpers catch an error.
+`gardenerError(error)` (defined in `src/frontend/static/components/gardener/errorBox.js`) logs errors with `console.error(error)` in non-dev mode (`mode !== 'dev'`) and displays a centered fixed alert modal with a **Dismiss** button **only** when `mode === 'dev'` whenever `gardener()`, `appendElement()`, `createElement()`, `replaceElement()`, or `gardenerDev.js` helpers catch an error.
 
 ---
 
 ## Mode Detection (`gardenerConfig.js`)
 
-`src/frontend/static/gardenerConfig.js` reads `#node_env` rendered by the EJS template:
+`src/frontend/static/gardenerConfig.js` reads `#node_env` rendered by the EJS template using a null-safe, fail-closed check (defaults to `'prod'` if `#node_env` is missing or `NODE_ENV` is unset):
 
 ```js
-export const mode = fetchElement('#node_env').innerText === 'production' ? 'prod' : 'dev';
+export const mode =
+  fetchElement('#node_env')?.textContent?.trim() === 'development'
+    ? 'dev'
+    : 'prod';
 ```
 
 ---
@@ -86,9 +89,11 @@ Import from `/static/gardenerDev.js`:
 import { log, parser, parserWindow, addEl, State } from "/static/gardenerDev.js";
 ```
 
-When `mode === 'dev'`, importing `gardenerDev.js` automatically:
-1. Mounts the floating **GR** overlay button (`addPagebtn`) onto `<body>`.
-2. Starts hot-reload polling (`startHotReload()`).
+When `mode === 'dev'`, importing `gardenerDev.js` lazily loads dev-only modules via dynamic `import(...)`:
+1. Loads `pageOverlayBtn.js` and mounts the floating **GR** overlay button (`addPagebtn`) onto `<body>`.
+2. Loads `hotReloadbtn.js` and starts hot-reload polling (`startHotReload()`).
+
+Because `pageOverlayBtn.js`, `hotReloadbtn.js`, and `parserWindow.js` are dynamically imported behind `mode === 'dev'`, esbuild splits them into separate lazy chunks under `static/bundle/chunks/` that production pages never fetch.
 
 ### `State`
 
@@ -113,7 +118,7 @@ count.unregisterCb(render);
 
 ### `parser(element, isParent = true)` & `parserWindow(text)`
 
-Available only when `mode === 'dev'`. Converts an existing live DOM element (passed as a selector string or `Element`) into a formatted `gardener()`-compatible XML string and displays it in a modal (`parserWindow.js`) with **Copy Component** and **Close** buttons. Useful for migrating static HTML snippets into `gardener` template literals.
+Available only when `mode === 'dev'`. Converts an existing live DOM element (passed as a selector string or `Element`) into a formatted `gardener()`-compatible XML string and lazily imports `parserWindow.js` to display it in a modal with **Copy Component** and **Close** buttons (`parser()` still synchronously returns the XML string). Useful for migrating static HTML snippets into `gardener` template literals.
 
 ### `addEl(parent, event, fun)`
 
@@ -136,7 +141,7 @@ When `mode === 'dev'`, a floating black **GR** button appears in the bottom-righ
 
 ## Hot Reload
 
-- **Backend (`src/backend/controllers/gardener/hotReload.ts`)**: When `NODE_ENV !== "production"`, watches `src/frontend/` recursively via `fs.watch` (debounced at `100ms`). Updates an in-memory `version` timestamp on changes while ignoring hidden files (`.`), `static/cache/`, and `assets/remote/`.
+- **Backend (`src/backend/controllers/gardener/hotReload.ts`)**: When `NODE_ENV === "development"`, watches `src/frontend/` recursively via `fs.watch` (debounced at `100ms`). Updates an in-memory `version` timestamp on changes while ignoring hidden files (`.`), `static/cache/`, and `assets/remote/`.
 - **Frontend (`src/frontend/static/components/gardener/hotReloadbtn.js`)**: Polls `GET /__gardener/hot-reload` every `500ms`. Captures the initial `version` and triggers `window.location.reload()` whenever `version` changes.
 
 ---

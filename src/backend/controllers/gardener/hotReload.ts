@@ -17,7 +17,7 @@ const watchTarget = path.resolve(__dirname, "..", "..", "..", "frontend");
 
 let debounce: ReturnType<typeof setTimeout> | null = null;
 
-if (process.env.NODE_ENV !== "production") {
+if (process.env.NODE_ENV === "development") {
   fs.watch(watchTarget, { recursive: true }, (_event, filename) => {
     if (!filename) return;
     const normalized = filename.replaceAll("\\", "/");

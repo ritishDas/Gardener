@@ -9,7 +9,9 @@ Gardener supports three execution modes: **Development** (`pnpm dev`), **Product
 | `dev` | `concurrently "cross-env NODE_ENV=development tsx watch src/backend/server.ts" "tailwindcss -w -i src/frontend/tailwind.css -o src/frontend/static/style.css"` | Runs backend watcher and Tailwind CSS compiler in watch mode. |
 | `build` | `tailwindcss -i src/frontend/tailwind.css -o src/frontend/static/style.css --minify && tsc && node buildHelper.js` | Builds minified CSS, compiles backend TS to `build/backend/`, and bundles/cleans frontend into `build/frontend/`. |
 | `start` | `cross-env NODE_ENV=production node build/backend/server.js` | Starts the compiled production Express server. |
-| `static` | `cross-env NODE_ENV=production tsx src/backend/controllers/gardener/createStatic.ts` | Generates a standalone static site in `src/frontendStatic/`. |
+| `static` | `tailwindcss -i src/frontend/tailwind.css -o src/frontend/static/style.css --minify && cross-env NODE_ENV=production tsx src/backend/controllers/gardener/createStatic.ts` | Builds minified CSS and generates a standalone static site in `src/frontendStatic/`. |
+| `typecheck` | `tsc --noEmit && tsc -p jsconfig.json --noEmit` | Typechecks backend TypeScript and frontend JSDoc/JS (`checkJs`). |
+| `test` | `node --test tests/*.test.mjs` | Runs the zero-dependency smoke test suite against compiled build output and `gardener.js`. |
 
 ---
 
@@ -34,14 +36,15 @@ Running `pnpm build` executes three steps:
    - Strips dev-only files from `build/frontend/`:
      - All `components/` directories and `*.js` files inside `build/frontend/routes/`.
      - `static/components/`, `static/gardener.js`, `static/gardenerConfig.js`, `static/gardenerDev.js`, and `static/global.js`.
+   - Dynamically imported dev UI modules (`pageOverlayBtn.js`, `hotReloadbtn.js`, `parserWindow.js` in `gardenerDev.js`) are split into separate lazy chunks under `static/bundle/chunks/` that production pages never fetch.
 
-In production (`NODE_ENV === "production"`), EJS templates load `/static/bundle/<routeSlug>.js`, and `gardener.route.ts` disables `/addpage`, `/savetemplate`, and `/__gardener/hot-reload`.
+Dev mode is **fail-closed**: unless `NODE_ENV === "development"`, EJS templates default to `/static/bundle/<routeSlug>.js`, and `gardener.route.ts`, `hotReload.ts`, and `server.ts` disable `/addpage`, `/savetemplate`, `/__gardener/hot-reload`, `fs.watch`, and `/routes/*.js`.
 
 ---
 
 ## Static Site Generation (`createStatic.ts`)
 
-Running `pnpm static` executes `src/backend/controllers/gardener/createStatic.ts` to emit a self-contained static site into `src/frontendStatic/`:
+Running `pnpm static` first compiles minified `src/frontend/static/style.css`, then executes `src/backend/controllers/gardener/createStatic.ts` to emit a self-contained static site into `src/frontendStatic/`:
 
 1. Cleans and recreates `src/frontendStatic/`.
 2. Discovers all routes in `src/frontend/routes/`.
@@ -56,13 +59,34 @@ Running `pnpm static` executes `src/backend/controllers/gardener/createStatic.ts
 
 ---
 
-## Express Server Static Serving (`server.ts`)
+## Express Server Static Serving & Hardening (`server.ts`)
 
 `src/backend/server.ts` resolves `frontendDir` relative to `__dirname` (`../frontend`), so it works seamlessly from both `src/backend/server.ts` (dev) and `build/backend/server.js` (prod):
 
-- `/static` serves `<frontendDir>/static`
-- `/assets` serves `<frontendDir>/assets`
-- `/routes` serves only `*/assets/*` paths (and `*.js` files when `NODE_ENV !== "production"`), keeping `.ejs` templates private.
+- **Static caching (most-specific mounts first)**:
+  - `/static/bundle/chunks` serves content-hashed ESM chunks with `maxAge: "1y", immutable: true`.
+  - `/static/cache` serves cached WebP images with `maxAge: "1y", immutable: true`.
+  - `/static` serves `<frontendDir>/static` with `maxAge: 0` (ETag revalidation so unhashed `style.css`, `style2.css`, and `static/bundle/<routeSlug>.js` are never pinned stale).
+  - `/assets` serves `<frontendDir>/assets`.
+  - `/routes` serves only `*/assets/*` paths (and `*.js` files **only** when `NODE_ENV === "development"`), keeping `.ejs` templates private.
+- **Security headers & lifecycle**:
+  - Disables `X-Powered-By` and sets `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN`.
+  - Enables `app.set("trust proxy", 1)` when `TRUST_PROXY=1`.
+  - Exposes `GET /health` returning `200 { ok: true }`.
+  - Returns explicit `404` JSON responses for unmatched paths and hides `500` `err.message` details when `NODE_ENV !== "development"`.
+  - Handles `SIGTERM` and `SIGINT` with `server.close()` (and a 10-second fallback exit timer).
+
+---
+
+## Environment Variables (`.env.example`)
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3000` | Port for the Express HTTP server. |
+| `NODE_ENV` | *(unset → prod behavior)* | Set to `development` to enable dev endpoints, `fs.watch`, `/routes/*.js`, dev scripts, and the browser error modal. |
+| `GARDENER_IMAGE_DOMAINS` | *(empty)* | Comma-separated allowlist of remote image domains (subdomains included automatically) for dev-mode `?url=` downloads. |
+| `GARDENER_IMAGE_SIZES` | `50,100,150,200,320,480,640,800,1024,1280,1600,1920` | Comma-separated allowed dimensions for uncached `/static/cache/:name` requests in non-dev mode. |
+| `TRUST_PROXY` | *(unset)* | Set to `1` when running behind a reverse proxy. |
 
 ---
 

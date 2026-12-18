@@ -16,7 +16,7 @@ const routesDir = path.resolve(__dirname, "..", "..", "frontend", "routes");
 
 frontendRouter.route("/static/cache/:name").get(imageOptimiser);
 
-if (process.env.NODE_ENV !== "production") {
+if (process.env.NODE_ENV === "development") {
   frontendRouter.route("/addpage").post(addPage);
   frontendRouter.route("/savetemplate").post(saveTemplate);
   frontendRouter.route("/__gardener/hot-reload").get(hotReloadHandler);

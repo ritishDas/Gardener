@@ -64,7 +64,7 @@ Views are configured in `src/backend/server.ts` with both `src/frontend/routes` 
 In `src/backend/server.ts`, requests under `/routes/*` are filtered before reaching `express.static(routesDir)`:
 
 - **Route-local assets**: Any file under a route's `assets/` folder (e.g., `/routes/about/assets/hero.png`) is served in both development and production.
-- **Route-local scripts**: `.js` files inside `routes/` (e.g., `/routes/about/index.js` or `/routes/about/components/card.js`) are served **only** when `NODE_ENV !== "production"`. In production, `buildHelper.js` bundles them into `/static/bundle/<routeSlug>.js` and strips the source `.js` and `components/` files.
+- **Route-local scripts**: `.js` files inside `routes/` (e.g., `/routes/about/index.js` or `/routes/about/components/card.js`) are served **only** when `NODE_ENV === "development"` (fail closed when `NODE_ENV` is unset). In production, `buildHelper.js` bundles them into `/static/bundle/<routeSlug>.js` and strips the source `.js` and `components/` files.
 - **EJS templates**: `.ejs` files under `routes/` are never served directly over HTTP.
 
 ## Templates (`src/frontend/template/`)
@@ -98,11 +98,11 @@ In development mode, clicking **Save Template** in the floating **GR** overlay (
     hi
   </div>
 
-<% if (process.env.NODE_ENV === 'production') { %>
-  <script type='module' src='/static/bundle/<%= routeSlug %>.js'></script>
-<% } else { %>
+<% if (process.env.NODE_ENV === 'development') { %>
   <script type='module' src='/static/global.js'></script>
   <!-- addPage injects: <script type='module' src='/routes/<routeSlug>/index.js'></script> -->
+<% } else { %>
+  <script type='module' src='/static/bundle/<%= routeSlug %>.js'></script>
 <% } %>
 </body>
 ```
