@@ -23,6 +23,36 @@ async function copyIfExists(src: string, dest: string) {
   }
 }
 
+async function copyRouteCssFiles(srcDir: string, destDir: string) {
+  let entries;
+  try {
+    entries = await fsp.readdir(srcDir, { withFileTypes: true });
+  } catch (err) {
+    const error = err as NodeJS.ErrnoException;
+    if (error.code === "ENOENT") return;
+    throw err;
+  }
+
+  for (const entry of entries) {
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+
+    if (entry.isDirectory()) {
+      if (
+        entry.name.startsWith(".") ||
+        entry.name === "components" ||
+        entry.name === "assets"
+      ) {
+        continue;
+      }
+      await copyRouteCssFiles(srcPath, destPath);
+    } else if (entry.isFile() && entry.name.endsWith(".css")) {
+      await fsp.mkdir(path.dirname(destPath), { recursive: true });
+      await fsp.copyFile(srcPath, destPath);
+    }
+  }
+}
+
 function createFrontendResolvePlugin(rootDir: string): Plugin {
   return {
     name: "gardener-web-paths",
@@ -92,6 +122,8 @@ async function generateStatic() {
     await fsp.writeFile(entryFile, imports.join("\n"), "utf8");
     entryPoints[route.routeSlug] = entryFile;
   }
+
+  await copyRouteCssFiles(routesDir, path.join(finalOut, "routes"));
 
   await copyIfExists(
     path.join(frontendDir, "static", "cache"),

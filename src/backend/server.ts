@@ -61,9 +61,10 @@ const routesStatic = express.static(routesDir);
 app.use("/routes", (req: Request, res: Response, next: NextFunction) => {
   const normalized = path.posix.normalize(req.path);
   const isRouteAsset = /(^|\/)assets(\/|$)/.test(normalized);
+  const isRouteCss = normalized.endsWith(".css");
   const isDevScript = isDev && normalized.endsWith(".js");
 
-  if (!isRouteAsset && !isDevScript) {
+  if (!isRouteAsset && !isRouteCss && !isDevScript) {
     return next();
   }
   return routesStatic(req, res, next);
